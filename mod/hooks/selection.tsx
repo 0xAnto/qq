@@ -11,21 +11,23 @@ import { shorten, toPlainText } from './text'
 const CHECK_EVERY_MS = 400
 const BOX_RELEASES_KEYBOARD_MS = 200
 
-let lastSeen = ''
+let lastPicked = ''
+let isWaitingForReply = false
 let isChecking = false
 
 async function checkSelection($: EngineInterface) {
-  const selection = await $.ui.selection()
-  const picked = selection?.text.trim() ?? ''
-  const seen = picked === '' ? '' : `${selection?.requestId ?? ''} ${picked}`
-  if (seen === lastSeen) return
+  const picked = (await $.ui.selection())?.text.trim() ?? ''
+  if (picked === lastPicked) return
 
   const context = picked === '' ? null : buildContext(await $.session.messages(), picked)
-  await holdSelection(
-    $,
-    context !== null && isFromReply(context, picked) ? { picked, context } : null,
-  )
-  lastSeen = seen
+  const held = context !== null && isFromReply(context, picked) ? { picked, context } : null
+  await holdSelection($, held)
+  lastPicked = picked
+  isWaitingForReply = picked !== '' && held === null
+}
+
+export function recheckSelection() {
+  if (isWaitingForReply) lastPicked = ''
 }
 
 export function watchSelection($: EngineInterface) {

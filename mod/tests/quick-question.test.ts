@@ -430,6 +430,33 @@ test('text from outside the replies brings up no box', async ($, on) => {
   expect(await shows('Ask about')).toBe(false)
 })
 
+test('text selected in an unfinished reply brings up the box when the reply ends', async ($, on) => {
+  const messages = [row('user', 'Teach me')]
+  on('turn.complete', () => ({ text: '' }))
+  const { band, clock, prompts, shows } = await watchBand($, on, {
+    messages,
+    selection: 'erode rock',
+  })
+  await clock.advance(400)
+  expect(await shows('Ask about')).toBe(false)
+
+  messages.push(row('assistant', LAST_REPLY))
+  await $.turn.complete({
+    turnId: 'turn',
+    reason: 'answer',
+    answer: LAST_REPLY,
+    durationMs: 0,
+    isAborted: false,
+  })
+  await clock.advance(400)
+  expect(await shows('erode rock')).toBe(true)
+  await band.press({ key: 'selection-preset-0' })
+  await clock.settle()
+
+  expect(prompts[0]).toContain('Question about the picked text: Say it simply')
+  expect(await shows('Ask about')).toBe(false)
+})
+
 test('the picker lists the three latest questions first and reopens them without a model call', async ($, on) => {
   const session: Session = { complete: (prompt) => answered(`Reply ${prompt.slice(-3)}`) }
   const { clock, prompts } = setUp(on, session)
