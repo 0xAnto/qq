@@ -36,6 +36,7 @@ Keep both simple. Don't add features that aren't in this file.
 - From the list, the user can also pick a paragraph of the last reply. /qq starts there when there are no side questions.
 - Highlighting text in a reply shows a bordered box above the prompt after a short delay. While the prompt is empty, 1 opens the pane to type a question, 2 to 4 ask the three quick questions and 0 closes the box. The answer opens in the pane. A window resize must not change the picked text. This needs fullscreen mode in the terminal.
 - The pane has number keys for its options. In an open question, they work while the question field is empty. The field and the options stay in view, and only the answers scroll.
+- Esc in the pane closes it and goes back to the main prompt. It must not stop a reply that Claude is writing.
 - Answer with $.model.complete on Haiku, using messages from $.session.messages().
 - "Go deeper" uses $.model.fork.
 - It runs on the user's existing Claude Code login, with no extra key.

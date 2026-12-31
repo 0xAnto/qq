@@ -92,7 +92,7 @@ In a wide fullscreen terminal, the pane is beside the chat. If not, it is above 
 | Ctrl+X, then Tab | Focus the pane |
 | Tab | Move in the pane |
 | Enter | Press the selected button |
-| Esc | Return to the prompt |
+| Esc | Close the pane and return to the prompt. Claude's reply continues. |
 
 ## Cost
 
