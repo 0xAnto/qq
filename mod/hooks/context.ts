@@ -4,7 +4,7 @@ import type { QuickQuestionContext } from '../types'
 
 const EARLIER_MESSAGES = 4
 const HIDDEN_BLOCK =
-  /<(system-reminder|local-command-[a-z]+|command-name|command-message)>[\s\S]*?<\/\1>/g
+  /<(system-reminder|task-notification|bash-input|bash-stdout|bash-stderr|local-command-[a-z]+|command-name|command-message)>[\s\S]*?<\/\1>/g
 const COMMAND_ARGS_TAG = /<\/?command-args>/g
 
 const visibleText = (text: string) =>

@@ -33,6 +33,9 @@ const CHAT = [
   row('user', '<system-reminder>hidden reminder</system-reminder>message three'),
   row('assistant', ''),
   row('user', '<command-name>/model</command-name><command-args></command-args>'),
+  row('user', '<bash-input>cat notes</bash-input>'),
+  row('user', '<bash-stdout>shell output</bash-stdout><bash-stderr></bash-stderr>'),
+  row('user', '<task-notification>task output</task-notification>'),
   row('assistant', 'Glaciers carve *wide* valleys.'),
   row('user', '<system-reminder>only a reminder</system-reminder>'),
   row('user', 'message five'),
@@ -187,6 +190,17 @@ test('three open questions keep their own answers when replies come out of order
   expect(await pane.shows('Answer to second.')).toBe(false)
   await pane.press('second')
   expect(await pane.shows('Answer to second.')).toBe(true)
+})
+
+test('shell output and task notifications stay out of the prompt', async ($, on) => {
+  const { clock, prompts } = setUp(on)
+
+  await ask($, 'What is a delta?')
+  await clock.settle()
+
+  expect(prompts[0]).not.toContain('shell output')
+  expect(prompts[0]).not.toContain('task output')
+  expect(prompts[0]).toContain('message two')
 })
 
 test('a follow-up carries the earlier turns', async ($, on) => {
