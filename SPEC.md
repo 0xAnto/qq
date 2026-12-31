@@ -32,10 +32,10 @@ Keep both simple. Don't add features that aren't in this file.
 
 - Plugin name: quick-question. Command: /qq.
 - Needs Claude Code 2.1.358 or later. Read the docs first: https://code.claude.com/docs/en/plugins/mods/overview
-- /qq opens a pane beside the chat, even while Claude is working. It lists the paragraphs of the last reply to pick from. If the docs show a way to read highlighted text, use that instead.
-- /qq followed by a question skips the picker and asks about the last reply.
+- /qq opens a pane beside the chat, even while Claude is working. It lists the side questions of this session, newest first. Opening one shows its saved answers. x deletes the highlighted one. It takes no question, because /btw does that.
+- From the list, the user can also pick a paragraph of the last reply. /qq starts there when there are no side questions.
 - Highlighting text in a reply shows a bordered box above the prompt after a short delay. While the prompt is empty, 1 opens the pane to type a question, 2 to 4 ask the three quick questions and 0 closes the box. The answer opens in the pane. A window resize must not change the picked text. This needs fullscreen mode in the terminal.
-- The pane lists the last three side questions above the paragraphs, with "Show all" for older ones. Opening one shows its saved answers. "Close" keeps a question in the list, and "Delete" removes it. The list lasts for the session.
+- The pane has number keys for its options. In an open question, they work while the question field is empty. The field and the options stay in view, and only the answers scroll.
 - Answer with $.model.complete on Haiku, using messages from $.session.messages().
 - "Go deeper" uses $.model.fork.
 - It runs on the user's existing Claude Code login, with no extra key.

@@ -64,19 +64,25 @@ The answer shows in the pane. If the main prompt already has text, the numbers a
 
 ### Use the pane
 
-1. Type `/qq` to open the pane.
-   - If you highlighted text with the mouse, the pane uses that text. This needs fullscreen mode (`/tui fullscreen`).
-   - If not, the pane lists the paragraphs of the last complete reply. Pick one.
-2. Press "Say it simply", "Show an example" or "Why does it matter?", or type a question.
+Type `/qq` to see your side questions, newest first. If you have none yet, the pane lists the paragraphs of the last complete reply. Pick one to ask about it. This also works without fullscreen mode.
 
-To ask about the last reply directly, type `/qq <question>`.
+| Key | In the list of side questions |
+| --- | --- |
+| 1 to 9 | Open a question and its saved answers |
+| x | Delete the highlighted question. Use Up and Down to move. |
+| 0 | Ask about the last reply |
 
-- The pane lists your last three side questions first. Select one to read its answers again. "Show all" shows the older ones.
-- "Close" keeps a question in the list. "Delete" removes it.
-- You can ask follow-up questions.
+| Key | In an open question, while the field is empty |
+| --- | --- |
+| 1 | Go deeper: a fuller answer with the whole chat as context |
+| 2 | Tell the main chat, or take back the note |
+| 9 | Delete |
+| 0 | History |
+
+- Type in the field to ask a follow-up question. If your question starts with one of these numbers, type a space first.
+- Before the first question, 2, 3 and 4 ask the quick questions, as in the box.
 - You can ask several questions at once, also while Claude works.
-- "Go deeper" gets a fuller answer with the whole chat as context.
-- "Tell the main chat" adds a hidden one-line note to your next message. The pane shows the note first, with a "Remove" button. It never sends anything by itself.
+- "Tell the main chat" adds a hidden one-line note to your next message. The pane shows the note first. It never sends anything by itself.
 - Side questions last only for the session.
 
 In a wide fullscreen terminal, the pane is beside the chat. If not, it is above the prompt.
