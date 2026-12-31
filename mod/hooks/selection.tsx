@@ -9,6 +9,7 @@ import { holdSelection, startThread } from './state'
 import { shorten, toPlainText } from './text'
 
 const CHECK_EVERY_MS = 400
+const BOX_RELEASES_KEYBOARD_MS = 200
 
 let lastSeen = ''
 let isChecking = false
@@ -51,6 +52,7 @@ async function askAboutSelection(
   await askQuestion($, threadId, question)
   await holdSelection($, null)
   await openPaneAt($, questionField(threadId))
+  $.clock.after(BOX_RELEASES_KEYBOARD_MS, () => openPaneAt($, questionField(threadId)))
 }
 
 export function drawSelectionBand(
