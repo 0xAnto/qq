@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { isUserPrompt, toPromptContext } from './notes'
-import { drawPane, noticeFocus, openHistory, takeDigit } from './pane'
+import { drawPane, forgetDrafts, noticeFocus, openHistory, takeKey } from './pane'
 import { PANE } from './reveal'
 import {
   drawSelectionBand,
@@ -39,13 +39,13 @@ export const register: Register = (on) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
-    drawPane($, $.ui.resolve(e), e.props.bodyColumns),
+    drawPane($, $.ui.resolve(e), e.props.bodyColumns, e.surface === 'terminal'),
   )
 
   on(
     'ui.key',
-    { component: 'Pane', requestId: PANE, key: ['0', '1', '2', '3', '4', '9'] },
-    ($, e, next) => (takeDigit($, e.key) ? {} : next(e)),
+    { component: 'Pane', requestId: PANE, key: ['0', '1', '2', '3', '4', '9', 'x', 'up', 'down'] },
+    ($, e, next) => (!e.ctrl && !e.meta && takeKey($, e.key) ? {} : next(e)),
   )
 
   on('ui.focus', { requestId: PANE }, ($, e, next) => {
@@ -64,6 +64,7 @@ export const register: Register = (on) => {
 
   on('ui.close', { id: PANE }, ($, e, next) => {
     ignoreReflowedSelection()
+    forgetDrafts()
 
     return next(e)
   })

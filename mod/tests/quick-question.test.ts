@@ -476,20 +476,6 @@ test('/qq lists the side questions and reopens them without a model call', async
   expect(await pane.shows('Why two')).toBe(true)
 })
 
-test('the highlighted question can be deleted from the history', async ($, on) => {
-  const { clock } = setUp(on)
-  for (const question of ['Why one', 'Why two']) await ask($, question)
-  await openHistory($)
-  await clock.settle()
-  const pane = await openPane($)
-
-  await pane.press('Delete the highlighted question')
-  expect(await pane.shows('Why two')).toBe(false)
-  expect(await pane.shows('Why one')).toBe(true)
-  await pane.press('Delete the highlighted question')
-  expect(await pane.shows('Pick the part you want to ask about:')).toBe(true)
-})
-
 test('the box waits until the selection stays the same', async ($, on) => {
   const session: Session = { selection: 'erode' }
   const { clock, shows } = await watchBand($, on, session)

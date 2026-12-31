@@ -28,17 +28,20 @@ export const questionField = (threadId: string) => `ask-${threadId}`
 const LAST_REPLY = 'last-reply'
 const HISTORY = 'history'
 
-type Drawing = { elements: ElementTable; columns: number }
+type Drawing = { elements: ElementTable; columns: number; hasKeyboardHints: boolean }
 type ThreadOption = { hotkey: string; label: string }
 
 const HISTORY_OPTION: ThreadOption = { hotkey: '0', label: 'History' }
 const PRESET_OPTIONS = PRESETS.map((label, index) => ({ hotkey: String(index + 2), label }))
 
-let draft = ''
+const drafts = new Map<string, string>()
 let threadOnScreen: QuickQuestionThread | undefined
+let rowsOnScreen: string[] = []
 let highlightedRow = ''
 
 const historyRow = (threadId: string) => `open-${threadId}`
+const paragraphRow = (index: number) => `pick-${index}`
+const LIST_ROW = /^(open|pick)-/
 
 const digitFor = (index: number) => (index < 9 ? String(index + 1) : undefined)
 
@@ -61,7 +64,7 @@ const threadOptions = (thread: QuickQuestionThread, isNoteWaiting = false): Thre
 async function showPicker($: EngineInterface) {
   await openPicker($, buildContext(await $.session.messages()))
 
-  return 'pick-0'
+  return paragraphRow(0)
 }
 
 async function showHistory($: EngineInterface) {
@@ -73,20 +76,39 @@ async function showHistory($: EngineInterface) {
 }
 
 export function noticeFocus(element: string | undefined) {
-  if (element?.startsWith(historyRow(''))) highlightedRow = element
+  if (element !== undefined && LIST_ROW.test(element)) highlightedRow = element
 }
 
-async function deleteHighlighted($: EngineInterface, asked: readonly QuickQuestionThread[]) {
-  const position = Math.max(
-    0,
-    asked.findIndex(({ id }) => historyRow(id) === highlightedRow),
-  )
-  const highlighted = asked[position]
+async function deleteHighlighted($: EngineInterface) {
+  const position = rowsOnScreen.indexOf(highlightedRow)
+  const asked = askedThreads((await readPane($)).open)
+  const highlighted = asked.find(({ id }) => historyRow(id) === highlightedRow)
   if (highlighted === undefined) return
   await removeThread($, highlighted.id)
-  const neighbour = asked[position + 1] ?? asked[position - 1]
+  const neighbour = rowsOnScreen[position + 1] ?? rowsOnScreen[position - 1]
   if (neighbour === undefined) await goToPicker($)
-  else focusOn($, historyRow(neighbour.id))
+  else focusOn($, neighbour)
+}
+
+function takeListKey($: EngineInterface, key: string) {
+  const position = rowsOnScreen.indexOf(highlightedRow)
+  if (position === -1) return false
+  if (key === 'x' && highlightedRow.startsWith(historyRow(''))) {
+    $.clock.after(0, () => deleteHighlighted($))
+    return true
+  }
+  if (key !== 'up' && key !== 'down') return false
+  focusOn($, rowsOnScreen[position + (key === 'up' ? -1 : 1)] ?? highlightedRow)
+
+  return true
+}
+
+export function takeKey($: EngineInterface, key: string) {
+  return threadOnScreen === undefined ? takeListKey($, key) : takeDigit($, key)
+}
+
+export function forgetDrafts() {
+  drafts.clear()
 }
 
 function focusOn($: EngineInterface, key: string) {
@@ -133,9 +155,9 @@ async function runThreadOption(
   await goToHistory($)
 }
 
-export function takeDigit($: EngineInterface, digit: string) {
+function takeDigit($: EngineInterface, digit: string) {
   const thread = threadOnScreen
-  if (thread === undefined || draft !== '') return false
+  if (thread === undefined || drafts.get(thread.id)) return false
   const option = threadOptions(thread).find(({ hotkey }) => hotkey === digit)
   if (option === undefined) return false
   $.clock.after(0, () => runThreadOption($, thread, option))
@@ -158,18 +180,20 @@ function drawPicker(
           ? 'No reply to ask about yet.'
           : 'Pick the part you want to ask about:'}
       </Text>
-      {paragraphs.map((paragraph, index) => (
-        <Button
-          key={`pick-${index}`}
-          hotkey={digitFor(index)}
-          plain
-          autoFocus={index === 0 || undefined}
-          label={shorten(toPlainText(paragraph), columns)}
-          onPress={async () => {
-            focusOn($, questionField(await startThread($, paragraph, context)))
-          }}
-        />
-      ))}
+      <Box flexDirection="column" overflowY="scroll" paddingRight={1}>
+        {paragraphs.map((paragraph, index) => (
+          <Button
+            key={paragraphRow(index)}
+            hotkey={digitFor(index)}
+            plain
+            autoFocus={index === 0 || undefined}
+            label={shorten(toPlainText(paragraph), columns)}
+            onPress={async () => {
+              focusOn($, questionField(await startThread($, paragraph, context)))
+            }}
+          />
+        ))}
+      </Box>
       {hasHistory && (
         <Box marginTop={1}>
           <Button key={HISTORY} hotkey="0" plain label="History" onPress={() => goToHistory($)} />
@@ -218,10 +242,10 @@ function drawThread(
           submitLabel="ask"
           autoFocus
           onInput={(text) => {
-            draft = text
+            drafts.set(id, text)
           }}
           onSubmit={(question) => {
-            draft = ''
+            drafts.delete(id)
             return askQuestion($, id, question)
           }}
         />
@@ -243,40 +267,34 @@ function drawThread(
 
 function drawHistory(
   $: EngineInterface,
-  { elements: { Box, Button, Text }, columns }: Drawing,
+  { elements: { Box, Button, Text }, columns, hasKeyboardHints }: Drawing,
   asked: readonly QuickQuestionThread[],
 ) {
   return (
     <Box flexDirection="column">
       <Text bold>{asked.length === 0 ? 'No side questions yet.' : 'Your side questions:'}</Text>
-      {asked.map(({ id, picked, turns }, index) => {
-        const suffix = turns.some(({ status }) => status === 'answering') ? ' (answering)' : ''
-        const title = `${turns.at(-1)?.question} - ${toPlainText(picked)}`
+      <Box flexDirection="column" overflowY="scroll" paddingRight={1}>
+        {asked.map(({ id, picked, turns }, index) => {
+          const suffix = turns.some(({ status }) => status === 'answering') ? ' (answering)' : ''
+          const title = `${turns.at(-1)?.question} - ${toPlainText(picked)}`
 
-        return (
-          <Button
-            key={historyRow(id)}
-            hotkey={digitFor(index)}
-            plain
-            autoFocus={index === 0 || undefined}
-            label={`${shorten(title, columns - suffix.length)}${suffix}`}
-            onPress={async () => {
-              await showThread($, id)
-              focusOn($, questionField(id))
-            }}
-          />
-        )
-      })}
+          return (
+            <Button
+              key={historyRow(id)}
+              hotkey={digitFor(index)}
+              plain
+              autoFocus={index === 0 || undefined}
+              label={`${shorten(title, columns - suffix.length)}${suffix}`}
+              onPress={async () => {
+                await showThread($, id)
+                focusOn($, questionField(id))
+              }}
+            />
+          )
+        })}
+      </Box>
       <Box flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
-        {asked.length > 0 && (
-          <Button
-            key="delete-highlighted"
-            hotkey="x"
-            plain
-            label="Delete the highlighted question"
-            onPress={() => deleteHighlighted($, asked)}
-          />
-        )}
+        {hasKeyboardHints && asked.length > 0 && <Text>x: Delete the highlighted question</Text>}
         <Button
           key={LAST_REPLY}
           hotkey="0"
@@ -307,14 +325,21 @@ function drawNotes(
   )
 }
 
-export async function drawPane($: EngineInterface, elements: ElementTable, bodyColumns: number) {
+export async function drawPane(
+  $: EngineInterface,
+  elements: ElementTable,
+  bodyColumns: number,
+  hasKeyboardHints: boolean,
+) {
   const { open, shownId, context, pending } = await readPane($)
   const shown = open.find(({ id }) => id === shownId)
   const asked = askedThreads(open)
-  const drawing = { elements, columns: Math.max(20, bodyColumns - 6) }
+  const drawing = { elements, columns: Math.max(20, bodyColumns - 6), hasKeyboardHints }
   const { Box } = elements
-  if (shown?.id !== threadOnScreen?.id) draft = ''
   threadOnScreen = shown
+  if (shown !== undefined) rowsOnScreen = []
+  else if (context === null) rowsOnScreen = asked.map(({ id }) => historyRow(id))
+  else rowsOnScreen = splitParagraphs(context.reply).map((_, index) => paragraphRow(index))
   const answer = shown && latestAnswer(shown)
   const isNoteWaiting = pending.some(({ id }) => id === answer?.id)
 
