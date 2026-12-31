@@ -14,7 +14,7 @@ import {
   addNote,
   openPicker,
   readPane,
-  removeNotes,
+  removeNote,
   removeThread,
   showThread,
   startThread,
@@ -183,7 +183,7 @@ function drawNotes(
       {pending.map(({ id, text }) => (
         <Box flexDirection="column">
           <Text>{text}</Text>
-          <Button key={`remove-${id}`} label="Remove" onPress={() => removeNotes($, [id])} />
+          <Button key={`remove-${id}`} label="Remove" onPress={() => removeNote($, id)} />
         </Box>
       ))}
     </Box>

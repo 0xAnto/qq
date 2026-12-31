@@ -39,16 +39,29 @@ export function removeThread($: EngineInterface, threadId: string) {
   return update($, threads, (list) => list.filter(({ id }) => id !== threadId))
 }
 
-export function readNotes($: EngineInterface) {
-  return read($, notes)
+export async function takeNotes($: EngineInterface) {
+  let taken: readonly QuickQuestionNote[] = []
+  await update($, notes, (list) => {
+    taken = list
+    return []
+  })
+
+  return taken
+}
+
+export async function returnNotes($: EngineInterface, taken: readonly QuickQuestionNote[]) {
+  await update($, notes, (list) => [
+    ...taken,
+    ...list.filter(({ id }) => !taken.some((note) => note.id === id)),
+  ])
 }
 
 export async function addNote($: EngineInterface, note: QuickQuestionNote) {
   await update($, notes, (list) => [...list.filter(({ id }) => id !== note.id), note])
 }
 
-export async function removeNotes($: EngineInterface, ids: readonly string[]) {
-  await update($, notes, (list) => list.filter(({ id }) => !ids.includes(id)))
+export async function removeNote($: EngineInterface, noteId: string) {
+  await update($, notes, (list) => list.filter(({ id }) => id !== noteId))
 }
 
 export async function startThread(

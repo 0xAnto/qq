@@ -312,3 +312,39 @@ test('a note waits for the next prompt the user sends', async ($, on) => {
   expect(submitted[2]?.context[0]).not.toContain('\n')
   expect(await pane.shows('Goes with your next message:')).toBe(false)
 })
+
+test('two quick prompts do not both carry the same note', async ($, on) => {
+  const { clock } = setUp(on)
+  const contextSizes: number[] = []
+  on('prompt.submit', async (_, { text, context = [] }) => {
+    contextSizes.push(context.length)
+    await clock.sleep(1000)
+
+    return { text }
+  })
+
+  await ask($, 'What is a delta?')
+  await clock.settle()
+  const pane = await openPane($)
+  await pane.press('Tell the main chat')
+  const prompts = ['one', 'two'].map((text) =>
+    $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } }),
+  )
+  await clock.advance(1000)
+  await clock.advance(1000)
+  await Promise.all(prompts)
+
+  expect(contextSizes.toSorted()).toEqual([0, 1])
+})
+
+test('Remove takes a note back', async ($, on) => {
+  const { clock } = setUp(on)
+
+  await ask($, 'What is a delta?')
+  await clock.settle()
+  const pane = await openPane($)
+  await pane.press('Tell the main chat')
+  await pane.press('Remove')
+
+  expect(await pane.shows('Goes with your next message:')).toBe(false)
+})

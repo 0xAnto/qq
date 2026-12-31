@@ -4,7 +4,7 @@ import { askQuestion } from './answers'
 import { buildContext } from './context'
 import { isUserPrompt, toPromptContext } from './notes'
 import { drawPane, FIRST_PARAGRAPH, focusOn, PANE, questionField, showPicker } from './pane'
-import { failInterruptedTurns, readNotes, removeNotes, startThread } from './state'
+import { failInterruptedTurns, returnNotes, startThread, takeNotes } from './state'
 
 async function startFromCommand($: EngineInterface, question: string) {
   const selection = (await $.ui.selection())?.text.trim() ?? ''
@@ -48,19 +48,20 @@ export const register: Register = (on) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (!isUserPrompt(e)) return next(e)
-    const attached = await readNotes($)
+    const attached = await takeNotes($)
     if (attached.length === 0) return next(e)
 
-    const result = await next({
-      ...e,
-      context: [...(e.context ?? []), ...attached.map(toPromptContext)],
-    })
-    if (result.drop === undefined)
-      await removeNotes(
-        $,
-        attached.map(({ id }) => id),
-      )
+    try {
+      const result = await next({
+        ...e,
+        context: [...(e.context ?? []), ...attached.map(toPromptContext)],
+      })
+      if (result.drop !== undefined) await returnNotes($, attached)
 
-    return result
+      return result
+    } catch (error) {
+      await returnNotes($, attached)
+      throw error
+    }
   })
 }
