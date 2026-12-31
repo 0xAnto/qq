@@ -395,37 +395,40 @@ test('selected reply text brings up a box that asks about it', async ($, on) => 
   const { band, clock, prompts, shows } = await watchBand($, on, session)
   expect(await shows('Ask about')).toBe(false)
 
-  await clock.advance(400)
+  await clock.advance(800)
   expect(await shows('carve wide valleys')).toBe(true)
   expect(await shows('another band')).toBe(true)
-  await band.input({ key: 'selection-question', text: 'Why wide?' })
-  await clock.advance(400)
+  await band.press({ key: 'selection-type' })
+  expect(prompts).toEqual([])
+  const pane = await openPane($)
+  await pane.type('Why wide?')
+  await clock.advance(800)
 
   expect(prompts[0]).toContain('<picked_text>\ncarve wide valleys\n</picked_text>')
   expect(prompts[0]).toContain('<reply>\nGlaciers carve *wide* valleys.\n</reply>')
-  expect(await (await openPane($)).shows('Short answer.')).toBe(true)
+  expect(await pane.shows('Short answer.')).toBe(true)
   expect(await shows('Ask about')).toBe(false)
 })
 
 test('a dismissed box stays away until the selection changes', async ($, on) => {
   const session: Session = { selection: 'erode rock' }
   const { band, clock, shows } = await watchBand($, on, session)
-  await clock.advance(400)
-  await band.press({ key: 'selection-dismiss' })
   await clock.advance(800)
+  await band.press({ key: 'selection-dismiss' })
+  await clock.advance(1600)
   expect(await shows('Ask about')).toBe(false)
 
   session.selection = 'Deltas form'
-  await clock.advance(400)
+  await clock.advance(800)
   expect(await shows('Deltas form')).toBe(true)
   session.selection = undefined
-  await clock.advance(400)
+  await clock.advance(800)
   expect(await shows('Ask about')).toBe(false)
 })
 
 test('text from outside the replies brings up no box', async ($, on) => {
   const { clock, shows } = await watchBand($, on, { selection: 'message five' })
-  await clock.advance(400)
+  await clock.advance(800)
 
   expect(await shows('Ask about')).toBe(false)
 })
@@ -437,7 +440,7 @@ test('text selected in an unfinished reply brings up the box when the reply ends
     messages,
     selection: 'erode rock',
   })
-  await clock.advance(400)
+  await clock.advance(800)
   expect(await shows('Ask about')).toBe(false)
 
   messages.push(row('assistant', LAST_REPLY))
@@ -448,7 +451,7 @@ test('text selected in an unfinished reply brings up the box when the reply ends
     durationMs: 0,
     isAborted: false,
   })
-  await clock.advance(400)
+  await clock.advance(800)
   expect(await shows('erode rock')).toBe(true)
   await band.press({ key: 'selection-preset-0' })
   await clock.settle()
@@ -492,4 +495,32 @@ test('Close keeps a question in the list and Delete removes it', async ($, on) =
   await pane.press('Delete')
   expect(await pane.shows('What is a delta?')).toBe(false)
   expect(await pane.shows('Recent questions:')).toBe(false)
+})
+
+test('the box waits until the selection stays the same', async ($, on) => {
+  const session: Session = { selection: 'erode' }
+  const { clock, shows } = await watchBand($, on, session)
+  await clock.advance(400)
+  expect(await shows('Ask about')).toBe(false)
+  session.selection = 'erode rock'
+  await clock.advance(400)
+  expect(await shows('Ask about')).toBe(false)
+  await clock.advance(400)
+  expect(await shows('erode rock')).toBe(true)
+})
+
+test('a window resize keeps the text that the user selected', async ($, on) => {
+  const session: Session = { selection: 'carve wide valleys' }
+  const { band, clock } = await watchBand($, on, session)
+  await clock.advance(800)
+  await band.unmount()
+
+  const narrow = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 60 } })
+  session.selection = 'carve'
+  await clock.advance(4000)
+  expect(JSON.stringify(await narrow.drawn())).toContain('carve wide valleys')
+
+  session.selection = 'erode rock'
+  await clock.advance(4000)
+  expect(JSON.stringify(await narrow.drawn())).toContain('erode rock')
 })

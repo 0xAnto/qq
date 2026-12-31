@@ -4,7 +4,13 @@ import { askQuestion } from './answers'
 import { buildContext } from './context'
 import { isUserPrompt, toPromptContext } from './notes'
 import { drawPane, FIRST_PARAGRAPH, openPaneAt, PANE, questionField, showPicker } from './pane'
-import { drawSelectionBand, recheckSelection, watchSelection } from './selection'
+import {
+  drawSelectionBand,
+  ignoreReflowedSelection,
+  noticeWidth,
+  recheckSelection,
+  watchSelection,
+} from './selection'
 import {
   failInterruptedTurns,
   holdSelection,
@@ -55,10 +61,17 @@ export const register: Register = (on) => {
   )
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    noticeWidth(e.props.bodyColumns)
     const selection = await readSelection($)
     if (selection === null || e.props.hasSurvey) return next(e)
 
     return drawSelectionBand($, $.ui.resolve(e), selection, e.props.bodyColumns, await next(e))
+  })
+
+  on('ui.close', { id: PANE }, ($, e, next) => {
+    ignoreReflowedSelection()
+
+    return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {

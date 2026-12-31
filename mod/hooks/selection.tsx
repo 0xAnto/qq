@@ -9,21 +9,42 @@ import { holdSelection, startThread } from './state'
 import { shorten, toPlainText } from './text'
 
 const CHECK_EVERY_MS = 400
+const CHECKS_IGNORED_AFTER_REFLOW = 4
 const BOX_RELEASES_KEYBOARD_MS = 200
 
 let lastPicked = ''
+let settlingPicked = ''
 let isWaitingForReply = false
 let isChecking = false
+let checksToIgnore = 0
+let lastColumns = 0
 
 async function checkSelection($: EngineInterface) {
   const picked = (await $.ui.selection())?.text.trim() ?? ''
-  if (picked === lastPicked) return
+  if (checksToIgnore > 0) {
+    checksToIgnore -= 1
+    settlingPicked = picked
+    lastPicked = picked
+    return
+  }
+  const isSettled = picked === settlingPicked
+  settlingPicked = picked
+  if (!isSettled || picked === lastPicked) return
 
   const context = picked === '' ? null : buildContext(await $.session.messages(), picked)
   const held = context !== null && isFromReply(context, picked) ? { picked, context } : null
   await holdSelection($, held)
   lastPicked = picked
   isWaitingForReply = picked !== '' && held === null
+}
+
+export function ignoreReflowedSelection() {
+  checksToIgnore = CHECKS_IGNORED_AFTER_REFLOW
+}
+
+export function noticeWidth(columns: number) {
+  if (lastColumns !== 0 && columns !== lastColumns) ignoreReflowedSelection()
+  lastColumns = columns
 }
 
 export function recheckSelection() {
@@ -47,9 +68,9 @@ export function watchSelection($: EngineInterface) {
 async function askAboutSelection(
   $: EngineInterface,
   { picked, context }: QuickQuestionSelection,
-  question: string,
+  question = '',
 ) {
-  if (question.trim() === '') return
+  ignoreReflowedSelection()
   const threadId = await startThread($, picked, context)
   await askQuestion($, threadId, question)
   await holdSelection($, null)
@@ -59,34 +80,43 @@ async function askAboutSelection(
 
 export function drawSelectionBand(
   $: EngineInterface,
-  { Box, Button, Input, Text }: ElementTable,
+  { Box, Button, Text }: ElementTable,
   selection: QuickQuestionSelection,
   columns: number,
   beneath: RenderElement,
 ) {
+  const quoted = shorten(toPlainText(selection.picked), Math.max(20, columns - 18))
+
   return (
     <Box flexDirection="column">
       {beneath}
-      <Text bold>
-        Ask about "{shorten(toPlainText(selection.picked), Math.max(20, columns - 14))}"
-      </Text>
-      <Input
-        key="selection-question"
-        label="Ask"
-        placeholder="Click here and type a question"
-        value=""
-        submitLabel="ask"
-        onSubmit={(question) => askAboutSelection($, selection, question)}
-      />
-      <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-        {PRESETS.map((preset, index) => (
+      <Box flexDirection="column" borderStyle="round" borderColor="suggestion" paddingX={1}>
+        <Text bold>Ask about "{quoted}"</Text>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
           <Button
-            key={`selection-preset-${index}`}
-            label={preset}
-            onPress={() => askAboutSelection($, selection, preset)}
+            key="selection-type"
+            hotkey="1"
+            plain
+            label="Type a question"
+            onPress={() => askAboutSelection($, selection)}
           />
-        ))}
-        <Button key="selection-dismiss" label="Dismiss" onPress={() => holdSelection($, null)} />
+          {PRESETS.map((preset, index) => (
+            <Button
+              key={`selection-preset-${index}`}
+              hotkey={String(index + 2)}
+              plain
+              label={preset}
+              onPress={() => askAboutSelection($, selection, preset)}
+            />
+          ))}
+          <Button
+            key="selection-dismiss"
+            hotkey="0"
+            plain
+            label="Dismiss"
+            onPress={() => holdSelection($, null)}
+          />
+        </Box>
       </Box>
     </Box>
   )
