@@ -49,7 +49,7 @@ type Session = {
 }
 
 const setUp = (on: On, session: Session = {}) => {
-  const { messages = CHAT, complete } = session
+  const { complete } = session
   const clock = mock.clock(on)
   const prompts: string[] = []
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -57,7 +57,7 @@ const setUp = (on: On, session: Session = {}) => {
   on('ui.selection', () => ({
     value: session.selection === undefined ? undefined : { text: session.selection },
   }))
-  on('session.messages', () => ({ value: messages }))
+  on('session.messages', () => ({ value: session.messages ?? CHAT }))
   on('model.complete', (_, e) => {
     prompts.push(e.prompt)
 
@@ -85,6 +85,12 @@ const openPane = async (
 
   return {
     shows: async (text: string) => JSON.stringify(await ui.drawn()).includes(text),
+    order: async (texts: string[]) => {
+      const drawn = JSON.stringify(await ui.drawn())
+      const positions = texts.map((text) => drawn.indexOf(text))
+
+      return positions.every((position, index) => position > (positions[index - 1] ?? -1))
+    },
     press: async (label: string | RegExp) => ui.press({ key: await keyOf('Button', label) }),
     type: async (text: string) => ui.input({ key: await keyOf('Input'), text }),
   }
@@ -422,4 +428,41 @@ test('text from outside the replies brings up no box', async ($, on) => {
   await clock.advance(400)
 
   expect(await shows('Ask about')).toBe(false)
+})
+
+test('the picker lists the three latest questions first and reopens them without a model call', async ($, on) => {
+  const session: Session = { complete: (prompt) => answered(`Reply ${prompt.slice(-3)}`) }
+  const { clock, prompts } = setUp(on, session)
+  for (const question of ['Why one', 'Why two', 'Why six', 'Why ten']) {
+    await ask($, question)
+    await clock.settle()
+  }
+  session.messages = []
+  await ask($)
+  const pane = await openPane($)
+
+  expect(await pane.order(['Recent questions:', 'Why ten', 'Why six', 'Why two'])).toBe(true)
+  expect(await pane.shows('No reply to ask about yet.')).toBe(true)
+  expect(await pane.shows('Why one')).toBe(false)
+  await pane.press('Show all')
+  expect(await pane.shows('Why one')).toBe(true)
+  await pane.press('Why one')
+
+  expect(await pane.shows('Reply one')).toBe(true)
+  expect(prompts).toHaveLength(4)
+})
+
+test('Close keeps a question in the list and Delete removes it', async ($, on) => {
+  const { clock } = setUp(on)
+  await ask($, 'What is a delta?')
+  await clock.settle()
+  const pane = await openPane($)
+
+  await pane.press('Close')
+  expect(await pane.order(['Recent questions:', 'What is a delta?', 'Pick the part'])).toBe(true)
+  await pane.press('What is a delta?')
+  expect(await pane.shows('Short answer.')).toBe(true)
+  await pane.press('Delete')
+  expect(await pane.shows('What is a delta?')).toBe(false)
+  expect(await pane.shows('Recent questions:')).toBe(false)
 })

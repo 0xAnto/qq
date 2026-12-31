@@ -17,6 +17,7 @@ import {
   readPane,
   removeNote,
   removeThread,
+  showAllRecent,
   showThread,
   startThread,
 } from './state'
@@ -26,6 +27,8 @@ export const PANE = 'quick-question'
 
 export const FIRST_PARAGRAPH = 'pick-0'
 export const questionField = (threadId: string) => `ask-${threadId}`
+
+const RECENT_LIMIT = 3
 
 type Drawing = { elements: ElementTable; columns: number }
 
@@ -47,7 +50,7 @@ async function returnToPicker($: EngineInterface) {
   focusOn($, FIRST_PARAGRAPH)
 }
 
-async function closeThread($: EngineInterface, threadId: string) {
+async function deleteThread($: EngineInterface, threadId: string) {
   await removeThread($, threadId)
   await returnToPicker($)
 }
@@ -142,7 +145,10 @@ function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionT
             onPress={() => queueNote($, thread)}
           />
         )}
-        <Button key={`close-${id}`} label="Close" onPress={() => closeThread($, id)} />
+        <Button key={`close-${id}`} label="Close" onPress={() => returnToPicker($)} />
+        {turns.length > 0 && (
+          <Button key={`delete-${id}`} label="Delete" onPress={() => deleteThread($, id)} />
+        )}
       </Box>
     </Box>
   )
@@ -151,20 +157,21 @@ function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionT
 function drawThreadList(
   $: EngineInterface,
   { elements: { Box, Button, Text }, columns }: Drawing,
-  others: readonly QuickQuestionThread[],
+  title: string,
+  listed: readonly QuickQuestionThread[],
 ) {
   return (
     <Box flexDirection="column" marginTop={1}>
-      <Text bold>Other side questions:</Text>
-      {others.map(({ id, picked, turns }) => {
+      <Text bold>{title}</Text>
+      {listed.map(({ id, picked, turns }) => {
         const isAnswering = turns.some((turn) => turn.status === 'answering')
-        const title = turns.at(-1)?.question ?? toPlainText(picked)
+        const question = turns.at(-1)?.question ?? toPlainText(picked)
         const suffix = isAnswering ? ' (answering)' : ''
 
         return (
           <Button
             key={`open-${id}`}
-            label={`${shorten(title, columns - suffix.length)}${suffix}`}
+            label={`${shorten(question, columns - suffix.length)}${suffix}`}
             onPress={async () => {
               await showThread($, id)
               focusOn($, questionField(id))
@@ -172,6 +179,25 @@ function drawThreadList(
           />
         )
       })}
+    </Box>
+  )
+}
+
+function drawRecent(
+  $: EngineInterface,
+  drawing: Drawing,
+  recent: readonly QuickQuestionThread[],
+  isShowingAll: boolean,
+) {
+  const { Box, Button } = drawing.elements
+  const listed = isShowingAll ? recent : recent.slice(0, RECENT_LIMIT)
+
+  return (
+    <Box flexDirection="column" marginBottom={1}>
+      {drawThreadList($, drawing, 'Recent questions:', listed)}
+      {listed.length < recent.length && (
+        <Button key="show-all-recent" label="Show all" onPress={() => showAllRecent($)} />
+      )}
     </Box>
   )
 }
@@ -195,16 +221,19 @@ function drawNotes(
 }
 
 export async function drawPane($: EngineInterface, elements: ElementTable, bodyColumns: number) {
-  const { open, shownId, context, pending } = await readPane($)
+  const { open, shownId, context, pending, isShowingAll } = await readPane($)
   const shown = open.find(({ id }) => id === shownId)
-  const others = open.filter(({ id }) => id !== shown?.id)
+  const recent = open.filter(({ id, turns }) => id !== shown?.id && turns.length > 0).toReversed()
   const drawing = { elements, columns: Math.max(20, bodyColumns - 6) }
   const { Box, Button } = elements
 
   return (
     <Box flexDirection="column">
+      {shown === undefined && recent.length > 0 && drawRecent($, drawing, recent, isShowingAll)}
       {shown === undefined ? drawPicker($, drawing, context) : drawThread($, drawing, shown)}
-      {others.length > 0 && drawThreadList($, drawing, others)}
+      {shown !== undefined &&
+        recent.length > 0 &&
+        drawThreadList($, drawing, 'Other side questions:', recent)}
       {pending.length > 0 && drawNotes($, drawing, pending)}
       <Box marginTop={1}>
         <Button
