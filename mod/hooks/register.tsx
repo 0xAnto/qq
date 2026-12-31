@@ -1,7 +1,8 @@
 import type { Register } from 'claude-code'
 
 import { isUserPrompt, toPromptContext } from './notes'
-import { drawPane, noticeFocus, openHistory, PANE, takeDigit } from './pane'
+import { drawPane, noticeFocus, openHistory, takeDigit } from './pane'
+import { PANE } from './reveal'
 import {
   drawSelectionBand,
   ignoreReflowedSelection,

@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { QuickQuestionThread, QuickQuestionTurn } from '../types'
 import { describeFailure, describeRejection } from './failures'
 import { deeperPrompt, quickPrompt, SYSTEM } from './prompts'
+import { revealTurn } from './reveal'
 import { addTurn, findThread, settleTurn } from './state'
 
 function requestAnswer(
@@ -41,6 +42,7 @@ async function answerTurn($: EngineInterface, threadId: string, turn: QuickQuest
   } catch (error) {
     await settleTurn($, turn.id, { status: 'failed', text: describeRejection(error) })
   }
+  revealTurn($, turn.id)
 }
 
 export async function askQuestion(
@@ -59,5 +61,6 @@ export async function askQuestion(
     text: '',
   }
   await addTurn($, threadId, turn)
+  revealTurn($, turn.id)
   $.clock.after(0, () => answerTurn($, threadId, turn))
 }

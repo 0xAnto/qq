@@ -66,8 +66,11 @@ export async function returnNotes($: EngineInterface, taken: readonly QuickQuest
   ])
 }
 
-export async function addNote($: EngineInterface, note: QuickQuestionNote) {
-  await update($, notes, (list) => [...list.filter(({ id }) => id !== note.id), note])
+export async function toggleNote($: EngineInterface, note: QuickQuestionNote) {
+  await update($, notes, (list) => {
+    const others = list.filter(({ id }) => id !== note.id)
+    return others.length === list.length ? [...list, note] : others
+  })
 }
 
 export async function removeNote($: EngineInterface, noteId: string) {

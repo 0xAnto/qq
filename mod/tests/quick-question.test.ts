@@ -54,6 +54,7 @@ const setUp = (on: On, session: Session = {}) => {
   const prompts: string[] = []
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.focus', { plugin: '*' }, () => ({}))
+  on('ui.scroll', () => ({}))
   on('ui.selection', () => ({
     value: session.selection === undefined ? undefined : { text: session.selection },
   }))
@@ -338,7 +339,7 @@ test('two quick prompts do not both carry the same note', async ($, on) => {
   expect(contextSizes.toSorted()).toEqual([0, 1])
 })
 
-test('Remove takes a note back', async ($, on) => {
+test('a note can be taken back', async ($, on) => {
   const { clock } = setUp(on)
 
   await ask($, 'What is a delta?')
@@ -346,7 +347,10 @@ test('Remove takes a note back', async ($, on) => {
   const pane = await openPane($)
   await pane.press('Tell the main chat')
   await pane.press('Remove')
+  expect(await pane.shows('Goes with your next message:')).toBe(false)
 
+  await pane.press('Tell the main chat')
+  await pane.press('Take back the note')
   expect(await pane.shows('Goes with your next message:')).toBe(false)
 })
 

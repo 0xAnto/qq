@@ -11,18 +11,17 @@ import { buildContext } from './context'
 import { buildNote, latestAnswer } from './notes'
 import { splitParagraphs } from './paragraphs'
 import { PRESETS } from './prompts'
+import { PANE, turnRow } from './reveal'
 import {
-  addNote,
   openPicker,
   readPane,
   removeNote,
   removeThread,
   showThread,
   startThread,
+  toggleNote,
 } from './state'
 import { shorten, toPlainText } from './text'
-
-export const PANE = 'quick-question'
 
 export const questionField = (threadId: string) => `ask-${threadId}`
 
@@ -46,14 +45,14 @@ const digitFor = (index: number) => (index < 9 ? String(index + 1) : undefined)
 const askedThreads = (threads: readonly QuickQuestionThread[]) =>
   threads.filter(({ turns }) => turns.length > 0).toReversed()
 
-const threadOptions = (thread: QuickQuestionThread): ThreadOption[] => {
+const threadOptions = (thread: QuickQuestionThread, isNoteWaiting = false): ThreadOption[] => {
   if (thread.turns.length === 0) return [...PRESET_OPTIONS, HISTORY_OPTION]
 
   return [
     { hotkey: '1', label: 'Go deeper' },
     ...(latestAnswer(thread) === undefined
       ? []
-      : [{ hotkey: '2', label: 'Tell the main chat' }]),
+      : [{ hotkey: '2', label: isNoteWaiting ? 'Take back the note' : 'Tell the main chat' }]),
     { hotkey: '9', label: 'Delete' },
     HISTORY_OPTION,
   ]
@@ -114,7 +113,7 @@ async function goToPicker($: EngineInterface) {
 
 async function queueNote($: EngineInterface, thread: QuickQuestionThread) {
   const note = buildNote(thread)
-  if (note !== undefined) await addNote($, note)
+  if (note !== undefined) await toggleNote($, note)
 }
 
 async function runThreadOption(
@@ -182,9 +181,9 @@ function drawPicker(
 
 const drawTurn = (
   { elements: { Box, Markdown, Text } }: Drawing,
-  { question, isDeeper, status, text }: QuickQuestionTurn,
+  { id, question, isDeeper, status, text }: QuickQuestionTurn,
 ) => (
-  <Box flexDirection="column" marginTop={1}>
+  <Box key={turnRow(id)} flexDirection="column" marginTop={1}>
     <Text bold>
       {isDeeper ? 'Deeper: ' : 'You: '}
       {question}
@@ -195,14 +194,21 @@ const drawTurn = (
   </Box>
 )
 
-function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionThread) {
+function drawThread(
+  $: EngineInterface,
+  drawing: Drawing,
+  thread: QuickQuestionThread,
+  isNoteWaiting: boolean,
+) {
   const { Box, Button, Input, Text } = drawing.elements
   const { id, picked, turns } = thread
 
   return (
     <Box flexDirection="column">
       <Text dimColor>About: {shorten(toPlainText(picked), 160)}</Text>
-      {turns.map((turn) => drawTurn(drawing, turn))}
+      <Box flexDirection="column" overflowY="scroll" paddingRight={1}>
+        {turns.map((turn) => drawTurn(drawing, turn))}
+      </Box>
       <Box flexDirection="column" marginTop={1}>
         <Input
           key={questionField(id)}
@@ -221,7 +227,7 @@ function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionT
         />
       </Box>
       <Box flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
-        {threadOptions(thread).map((option) => (
+        {threadOptions(thread, isNoteWaiting).map((option) => (
           <Button
             key={`option-${option.hotkey}-${id}`}
             hotkey={option.hotkey}
@@ -309,10 +315,12 @@ export async function drawPane($: EngineInterface, elements: ElementTable, bodyC
   const { Box } = elements
   if (shown?.id !== threadOnScreen?.id) draft = ''
   threadOnScreen = shown
+  const answer = shown && latestAnswer(shown)
+  const isNoteWaiting = pending.some(({ id }) => id === answer?.id)
 
   return (
     <Box flexDirection="column">
-      {shown !== undefined && drawThread($, drawing, shown)}
+      {shown !== undefined && drawThread($, drawing, shown, isNoteWaiting)}
       {shown === undefined &&
         context !== null &&
         drawPicker($, drawing, context, asked.length > 0)}
