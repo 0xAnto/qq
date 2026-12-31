@@ -34,7 +34,7 @@ Keep both simple. Don't add features that aren't in this file.
 - Needs Claude Code 2.1.358 or later. Read the docs first: https://code.claude.com/docs/en/plugins/mods/overview
 - /qq opens a pane beside the chat, even while Claude is working. It lists the paragraphs of the last reply to pick from. If the docs show a way to read highlighted text, use that instead.
 - /qq followed by a question skips the picker and asks about the last reply.
-- Highlighting text in a reply shows a box above the prompt with a question field and the three quick questions. It never takes the keyboard by itself. The answer opens in the pane. This needs fullscreen mode in the terminal.
+- Highlighting text in a reply shows a bordered box above the prompt after a short delay. While the prompt is empty, 1 opens the pane to type a question, 2 to 4 ask the three quick questions and 0 closes the box. The answer opens in the pane. A window resize must not change the picked text. This needs fullscreen mode in the terminal.
 - The pane lists the last three side questions above the paragraphs, with "Show all" for older ones. Opening one shows its saved answers. "Close" keeps a question in the list, and "Delete" removes it. The list lasts for the session.
 - Answer with $.model.complete on Haiku, using messages from $.session.messages().
 - "Go deeper" uses $.model.fork.

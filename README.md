@@ -49,10 +49,18 @@ claude plugin marketplace remove qq
 ### Highlight and ask
 
 1. Turn on fullscreen mode: `/tui fullscreen`.
-2. Highlight text in a reply with the mouse. A box opens above the prompt.
-3. Click the question field, type your question and press Enter. Or click "Say it simply", "Show an example" or "Why does it matter?".
+2. Highlight text in a reply with the mouse. After a short delay, a box opens above the prompt.
+3. Press a number while the main prompt is empty, or click an option:
 
-The answer shows in the pane. The box does not take the keyboard, so you can also continue to type in the main chat. "Dismiss" closes the box. Text from more than one reply does not open the box.
+| Key | Action |
+| --- | --- |
+| 1 | Type a question in the pane |
+| 2 | Say it simply |
+| 3 | Show an example |
+| 4 | Why does it matter? |
+| 0 | Dismiss |
+
+The answer shows in the pane. If the main prompt already has text, the numbers are typed as usual. Text from more than one reply does not open the box.
 
 ### Use the pane
 
