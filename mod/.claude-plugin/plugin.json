@@ -1,0 +1,8 @@
+{
+  "name": "quick-question",
+  "version": "0.1.0",
+  "description": "Ask side questions about a reply without adding them to the main chat.",
+  "author": { "name": "0xAnto" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
