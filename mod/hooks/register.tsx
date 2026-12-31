@@ -3,8 +3,16 @@ import type { EngineInterface, Register } from 'claude-code'
 import { askQuestion } from './answers'
 import { buildContext } from './context'
 import { isUserPrompt, toPromptContext } from './notes'
-import { drawPane, FIRST_PARAGRAPH, focusOn, PANE, questionField, showPicker } from './pane'
-import { failInterruptedTurns, returnNotes, startThread, takeNotes } from './state'
+import { drawPane, FIRST_PARAGRAPH, openPaneAt, PANE, questionField, showPicker } from './pane'
+import { drawSelectionBand, watchSelection } from './selection'
+import {
+  failInterruptedTurns,
+  holdSelection,
+  readSelection,
+  returnNotes,
+  startThread,
+  takeNotes,
+} from './state'
 
 async function startFromCommand($: EngineInterface, question: string) {
   const selection = (await $.ui.selection())?.text.trim() ?? ''
@@ -30,14 +38,14 @@ export const register: Register = (on) => {
       immediate: true,
     })
     await failInterruptedTurns($)
+    await holdSelection($, null)
+    watchSelection($)
 
     return next(e)
   })
 
   on('command.run', { command: 'qq' }, async ($, e) => {
-    const firstControl = await startFromCommand($, e.args.trim())
-    await $.ui.open({ id: PANE, title: 'Quick question', focus: true })
-    focusOn($, firstControl)
+    await openPaneAt($, await startFromCommand($, e.args.trim()))
 
     return {}
   })
@@ -45,6 +53,13 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
     drawPane($, $.ui.resolve(e), e.props.bodyColumns),
   )
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const selection = await readSelection($)
+    if (selection === null || e.props.hasSurvey) return next(e)
+
+    return drawSelectionBand($, $.ui.resolve(e), selection, e.props.bodyColumns, await next(e))
+  })
 
   on('prompt.submit', async ($, e, next) => {
     if (!isUserPrompt(e)) return next(e)

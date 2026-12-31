@@ -1,5 +1,7 @@
 import type { QuickQuestionThread, QuickQuestionTurn } from '../types'
 
+export const PRESETS = ['Say it simply', 'Show an example', 'Why does it matter?']
+
 export const SYSTEM = [
   'You answer a short side question about a chat between a user and an AI assistant.',
   'Answer in under 80 words. Use plain, simple words. Start with the answer.',

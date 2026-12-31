@@ -48,12 +48,15 @@ type Session = {
   complete?: (prompt: string, clock: MockClock) => unknown
 }
 
-const setUp = (on: On, { messages = CHAT, selection, complete }: Session = {}) => {
+const setUp = (on: On, session: Session = {}) => {
+  const { messages = CHAT, complete } = session
   const clock = mock.clock(on)
   const prompts: string[] = []
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.focus', { plugin: '*' }, () => ({}))
-  on('ui.selection', () => ({ value: selection === undefined ? undefined : { text: selection } }))
+  on('ui.selection', () => ({
+    value: session.selection === undefined ? undefined : { text: session.selection },
+  }))
   on('session.messages', () => ({ value: messages }))
   on('model.complete', (_, e) => {
     prompts.push(e.prompt)
@@ -347,4 +350,76 @@ test('Remove takes a note back', async ($, on) => {
   await pane.press('Remove')
 
   expect(await pane.shows('Goes with your next message:')).toBe(false)
+})
+
+const BAND = {
+  plugin: 'quick-question',
+  component: 'AbovePrompt',
+  requestId: 'above-prompt',
+  surface: 'terminal',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 12,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 12 },
+    view: {},
+  },
+} as const
+
+const watchBand = async ($: Engine, on: On, session: Session) => {
+  const { clock, prompts } = setUp(on, session)
+  on('session.start', () => ({ cwd: '/' }))
+  on('command.register', () => ({ value: { command: 'qq' } }))
+  on('ui.render', { plugin: 'quick-question' }, () => ({
+    type: 'Text',
+    props: {},
+    children: ['another band'],
+  }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const band = await $.ui.mount(BAND)
+  const shows = async (text: string) => JSON.stringify(await band.drawn()).includes(text)
+
+  return { band, clock, prompts, shows }
+}
+
+test('selected reply text brings up a box that asks about it', async ($, on) => {
+  const session: Session = { selection: 'carve wide valleys' }
+  const { band, clock, prompts, shows } = await watchBand($, on, session)
+  expect(await shows('Ask about')).toBe(false)
+
+  await clock.advance(400)
+  expect(await shows('carve wide valleys')).toBe(true)
+  expect(await shows('another band')).toBe(true)
+  await band.input({ key: 'selection-question', text: 'Why wide?' })
+  await clock.advance(400)
+
+  expect(prompts[0]).toContain('<picked_text>\ncarve wide valleys\n</picked_text>')
+  expect(prompts[0]).toContain('<reply>\nGlaciers carve *wide* valleys.\n</reply>')
+  expect(await (await openPane($)).shows('Short answer.')).toBe(true)
+  expect(await shows('Ask about')).toBe(false)
+})
+
+test('a dismissed box stays away until the selection changes', async ($, on) => {
+  const session: Session = { selection: 'erode rock' }
+  const { band, clock, shows } = await watchBand($, on, session)
+  await clock.advance(400)
+  await band.press({ key: 'selection-dismiss' })
+  await clock.advance(800)
+  expect(await shows('Ask about')).toBe(false)
+
+  session.selection = 'Deltas form'
+  await clock.advance(400)
+  expect(await shows('Deltas form')).toBe(true)
+  session.selection = undefined
+  await clock.advance(400)
+  expect(await shows('Ask about')).toBe(false)
+})
+
+test('text from outside the replies brings up no box', async ($, on) => {
+  const { clock, shows } = await watchBand($, on, { selection: 'message five' })
+  await clock.advance(400)
+
+  expect(await shows('Ask about')).toBe(false)
 })

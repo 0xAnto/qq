@@ -23,6 +23,11 @@ export type QuickQuestionThread = {
   turns: QuickQuestionTurn[]
 }
 
+export type QuickQuestionSelection = {
+  picked: string
+  context: QuickQuestionContext
+}
+
 export type QuickQuestionNote = {
   id: string
   text: string
@@ -35,6 +40,7 @@ declare module 'claude-code' {
       picker: QuickQuestionContext | null
       activeId: string | null
       notes: QuickQuestionNote[]
+      selection: QuickQuestionSelection | null
     }
   }
 }

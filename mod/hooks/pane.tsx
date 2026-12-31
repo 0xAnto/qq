@@ -10,6 +10,7 @@ import { askQuestion } from './answers'
 import { buildContext } from './context'
 import { buildNote, latestAnswer } from './notes'
 import { splitParagraphs } from './paragraphs'
+import { PRESETS } from './prompts'
 import {
   addNote,
   openPicker,
@@ -26,8 +27,6 @@ export const PANE = 'quick-question'
 export const FIRST_PARAGRAPH = 'pick-0'
 export const questionField = (threadId: string) => `ask-${threadId}`
 
-const PRESETS = ['Say it simply', 'Show an example', 'Why does it matter?']
-
 type Drawing = { elements: ElementTable; columns: number }
 
 export async function showPicker($: EngineInterface) {
@@ -36,6 +35,11 @@ export async function showPicker($: EngineInterface) {
 
 export function focusOn($: EngineInterface, key: string) {
   $.clock.after(0, () => $.ui.focus({ requestId: PANE, key }))
+}
+
+export async function openPaneAt($: EngineInterface, key: string) {
+  await $.ui.open({ id: PANE, title: 'Quick question', focus: true })
+  focusOn($, key)
 }
 
 async function returnToPicker($: EngineInterface) {

@@ -13,6 +13,12 @@ const visibleText = (text: string) =>
 const lettersAndDigits = (text: string) =>
   text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[^\p{L}\p{N}]+/gu, '')
 
+export const isFromReply = ({ reply }: QuickQuestionContext, selection: string) => {
+  const wanted = lettersAndDigits(selection)
+
+  return wanted !== '' && lettersAndDigits(reply).includes(wanted)
+}
+
 export const buildContext = (
   rows: readonly SessionMessage[],
   selection = '',

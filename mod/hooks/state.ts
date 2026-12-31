@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type {
   QuickQuestionContext,
   QuickQuestionNote,
+  QuickQuestionSelection,
   QuickQuestionThread,
   QuickQuestionTurn,
 } from '../types'
@@ -12,6 +13,7 @@ const threads = atom({ plugin: 'quick-question', key: 'threads' } as const, [])
 const picker = atom({ plugin: 'quick-question', key: 'picker' } as const, null)
 const activeId = atom({ plugin: 'quick-question', key: 'activeId' } as const, null)
 const notes = atom({ plugin: 'quick-question', key: 'notes' } as const, [])
+const selection = atom({ plugin: 'quick-question', key: 'selection' } as const, null)
 
 export async function readPane($: EngineInterface) {
   return {
@@ -20,6 +22,14 @@ export async function readPane($: EngineInterface) {
     context: await read($, picker),
     pending: await read($, notes),
   }
+}
+
+export function readSelection($: EngineInterface) {
+  return read($, selection)
+}
+
+export async function holdSelection($: EngineInterface, held: QuickQuestionSelection | null) {
+  await update($, selection, () => held)
 }
 
 export async function findThread($: EngineInterface, threadId: string) {
