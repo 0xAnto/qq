@@ -38,7 +38,6 @@ declare module 'claude-code' {
     'quick-question': {
       threads: QuickQuestionThread[]
       picker: QuickQuestionContext | null
-      isShowingAllRecent: boolean
       activeId: string | null
       notes: QuickQuestionNote[]
       selection: QuickQuestionSelection | null

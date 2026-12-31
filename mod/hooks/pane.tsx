@@ -17,7 +17,6 @@ import {
   readPane,
   removeNote,
   removeThread,
-  showAllRecent,
   showThread,
   startThread,
 } from './state'
@@ -25,18 +24,74 @@ import { shorten, toPlainText } from './text'
 
 export const PANE = 'quick-question'
 
-export const FIRST_PARAGRAPH = 'pick-0'
 export const questionField = (threadId: string) => `ask-${threadId}`
 
-const RECENT_LIMIT = 3
+const LAST_REPLY = 'last-reply'
+const HISTORY = 'history'
 
 type Drawing = { elements: ElementTable; columns: number }
+type ThreadOption = { hotkey: string; label: string }
 
-export async function showPicker($: EngineInterface) {
-  await openPicker($, buildContext(await $.session.messages()))
+const HISTORY_OPTION: ThreadOption = { hotkey: '0', label: 'History' }
+const PRESET_OPTIONS = PRESETS.map((label, index) => ({ hotkey: String(index + 2), label }))
+
+let draft = ''
+let threadOnScreen: QuickQuestionThread | undefined
+let highlightedRow = ''
+
+const historyRow = (threadId: string) => `open-${threadId}`
+
+const digitFor = (index: number) => (index < 9 ? String(index + 1) : undefined)
+
+const askedThreads = (threads: readonly QuickQuestionThread[]) =>
+  threads.filter(({ turns }) => turns.length > 0).toReversed()
+
+const threadOptions = (thread: QuickQuestionThread): ThreadOption[] => {
+  if (thread.turns.length === 0) return [...PRESET_OPTIONS, HISTORY_OPTION]
+
+  return [
+    { hotkey: '1', label: 'Go deeper' },
+    ...(latestAnswer(thread) === undefined
+      ? []
+      : [{ hotkey: '2', label: 'Tell the main chat' }]),
+    { hotkey: '9', label: 'Delete' },
+    HISTORY_OPTION,
+  ]
 }
 
-export function focusOn($: EngineInterface, key: string) {
+async function showPicker($: EngineInterface) {
+  await openPicker($, buildContext(await $.session.messages()))
+
+  return 'pick-0'
+}
+
+async function showHistory($: EngineInterface) {
+  const [newest] = askedThreads((await readPane($)).open)
+  if (newest === undefined) return showPicker($)
+  await openPicker($, null)
+
+  return historyRow(newest.id)
+}
+
+export function noticeFocus(element: string | undefined) {
+  if (element?.startsWith(historyRow(''))) highlightedRow = element
+}
+
+async function deleteHighlighted($: EngineInterface, asked: readonly QuickQuestionThread[]) {
+  const position = Math.max(
+    0,
+    asked.findIndex(({ id }) => historyRow(id) === highlightedRow),
+  )
+  const highlighted = asked[position]
+  if (highlighted === undefined) return
+  await removeThread($, highlighted.id)
+  const neighbour = asked[position + 1] ?? asked[position - 1]
+  if (neighbour === undefined) await goToPicker($)
+  else focusOn($, historyRow(neighbour.id))
+}
+
+function focusOn($: EngineInterface, key: string) {
+  noticeFocus(key)
   $.clock.after(0, () => $.ui.focus({ requestId: PANE, key }))
 }
 
@@ -45,14 +100,16 @@ export async function openPaneAt($: EngineInterface, key: string) {
   focusOn($, key)
 }
 
-async function returnToPicker($: EngineInterface) {
-  await showPicker($)
-  focusOn($, FIRST_PARAGRAPH)
+export async function openHistory($: EngineInterface) {
+  await openPaneAt($, await showHistory($))
 }
 
-async function deleteThread($: EngineInterface, threadId: string) {
-  await removeThread($, threadId)
-  await returnToPicker($)
+async function goToHistory($: EngineInterface) {
+  focusOn($, await showHistory($))
+}
+
+async function goToPicker($: EngineInterface) {
+  focusOn($, await showPicker($))
 }
 
 async function queueNote($: EngineInterface, thread: QuickQuestionThread) {
@@ -60,19 +117,53 @@ async function queueNote($: EngineInterface, thread: QuickQuestionThread) {
   if (note !== undefined) await addNote($, note)
 }
 
+async function runThreadOption(
+  $: EngineInterface,
+  thread: QuickQuestionThread,
+  { hotkey, label }: ThreadOption,
+) {
+  if (hotkey === HISTORY_OPTION.hotkey) return goToHistory($)
+  const latestQuestion = thread.turns.at(-1)?.question
+  if (latestQuestion === undefined) {
+    await askQuestion($, thread.id, label)
+    return focusOn($, questionField(thread.id))
+  }
+  if (hotkey === '1') return askQuestion($, thread.id, latestQuestion, true)
+  if (hotkey === '2') return queueNote($, thread)
+  await removeThread($, thread.id)
+  await goToHistory($)
+}
+
+export function takeDigit($: EngineInterface, digit: string) {
+  const thread = threadOnScreen
+  if (thread === undefined || draft !== '') return false
+  const option = threadOptions(thread).find(({ hotkey }) => hotkey === digit)
+  if (option === undefined) return false
+  $.clock.after(0, () => runThreadOption($, thread, option))
+
+  return true
+}
+
 function drawPicker(
   $: EngineInterface,
   { elements: { Box, Button, Text }, columns }: Drawing,
-  context: QuickQuestionContext | null,
+  context: QuickQuestionContext,
+  hasHistory: boolean,
 ) {
-  if (context === null || context.reply === '') return <Text>No reply to ask about yet.</Text>
+  const paragraphs = splitParagraphs(context.reply)
 
   return (
     <Box flexDirection="column">
-      <Text bold>Pick the part you want to ask about:</Text>
-      {splitParagraphs(context.reply).map((paragraph, index) => (
+      <Text bold>
+        {paragraphs.length === 0
+          ? 'No reply to ask about yet.'
+          : 'Pick the part you want to ask about:'}
+      </Text>
+      {paragraphs.map((paragraph, index) => (
         <Button
           key={`pick-${index}`}
+          hotkey={digitFor(index)}
+          plain
           autoFocus={index === 0 || undefined}
           label={shorten(toPlainText(paragraph), columns)}
           onPress={async () => {
@@ -80,6 +171,11 @@ function drawPicker(
           }}
         />
       ))}
+      {hasHistory && (
+        <Box marginTop={1}>
+          <Button key={HISTORY} hotkey="0" plain label="History" onPress={() => goToHistory($)} />
+        </Box>
+      )}
     </Box>
   )
 }
@@ -102,24 +198,12 @@ const drawTurn = (
 function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionThread) {
   const { Box, Button, Input, Text } = drawing.elements
   const { id, picked, turns } = thread
-  const latestQuestion = turns.at(-1)?.question
 
   return (
     <Box flexDirection="column">
       <Text dimColor>About: {shorten(toPlainText(picked), 160)}</Text>
       {turns.map((turn) => drawTurn(drawing, turn))}
       <Box flexDirection="column" marginTop={1}>
-        {turns.length === 0 &&
-          PRESETS.map((preset, index) => (
-            <Button
-              key={`preset-${index}-${id}`}
-              label={preset}
-              onPress={async () => {
-                await askQuestion($, id, preset)
-                focusOn($, questionField(id))
-              }}
-            />
-          ))}
         <Input
           key={questionField(id)}
           label="Ask"
@@ -127,51 +211,49 @@ function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionT
           value=""
           submitLabel="ask"
           autoFocus
-          onSubmit={(question) => askQuestion($, id, question)}
+          onInput={(text) => {
+            draft = text
+          }}
+          onSubmit={(question) => {
+            draft = ''
+            return askQuestion($, id, question)
+          }}
         />
       </Box>
-      <Box flexDirection="row" flexWrap="wrap" columnGap={1} marginTop={1}>
-        {latestQuestion !== undefined && (
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
+        {threadOptions(thread).map((option) => (
           <Button
-            key={`deeper-${id}`}
-            label="Go deeper"
-            onPress={() => askQuestion($, id, latestQuestion, true)}
+            key={`option-${option.hotkey}-${id}`}
+            hotkey={option.hotkey}
+            plain
+            label={option.label}
+            onPress={() => runThreadOption($, thread, option)}
           />
-        )}
-        {latestAnswer(thread) !== undefined && (
-          <Button
-            key={`tell-${id}`}
-            label="Tell the main chat"
-            onPress={() => queueNote($, thread)}
-          />
-        )}
-        <Button key={`close-${id}`} label="Close" onPress={() => returnToPicker($)} />
-        {turns.length > 0 && (
-          <Button key={`delete-${id}`} label="Delete" onPress={() => deleteThread($, id)} />
-        )}
+        ))}
       </Box>
     </Box>
   )
 }
 
-function drawThreadList(
+function drawHistory(
   $: EngineInterface,
   { elements: { Box, Button, Text }, columns }: Drawing,
-  title: string,
-  listed: readonly QuickQuestionThread[],
+  asked: readonly QuickQuestionThread[],
 ) {
   return (
-    <Box flexDirection="column" marginTop={1}>
-      <Text bold>{title}</Text>
-      {listed.map(({ id, picked, turns }) => {
-        const isAnswering = turns.some((turn) => turn.status === 'answering')
-        const question = turns.at(-1)?.question ?? toPlainText(picked)
-        const suffix = isAnswering ? ' (answering)' : ''
+    <Box flexDirection="column">
+      <Text bold>{asked.length === 0 ? 'No side questions yet.' : 'Your side questions:'}</Text>
+      {asked.map(({ id, picked, turns }, index) => {
+        const suffix = turns.some(({ status }) => status === 'answering') ? ' (answering)' : ''
+        const title = `${turns.at(-1)?.question} - ${toPlainText(picked)}`
 
         return (
           <Button
-            key={`open-${id}`}
-            label={`${shorten(question, columns - suffix.length)}${suffix}`}
+            key={historyRow(id)}
+            hotkey={digitFor(index)}
+            plain
+            autoFocus={index === 0 || undefined}
+            label={`${shorten(title, columns - suffix.length)}${suffix}`}
             onPress={async () => {
               await showThread($, id)
               focusOn($, questionField(id))
@@ -179,25 +261,24 @@ function drawThreadList(
           />
         )
       })}
-    </Box>
-  )
-}
-
-function drawRecent(
-  $: EngineInterface,
-  drawing: Drawing,
-  recent: readonly QuickQuestionThread[],
-  isShowingAll: boolean,
-) {
-  const { Box, Button } = drawing.elements
-  const listed = isShowingAll ? recent : recent.slice(0, RECENT_LIMIT)
-
-  return (
-    <Box flexDirection="column" marginBottom={1}>
-      {drawThreadList($, drawing, 'Recent questions:', listed)}
-      {listed.length < recent.length && (
-        <Button key="show-all-recent" label="Show all" onPress={() => showAllRecent($)} />
-      )}
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
+        {asked.length > 0 && (
+          <Button
+            key="delete-highlighted"
+            hotkey="x"
+            plain
+            label="Delete the highlighted question"
+            onPress={() => deleteHighlighted($, asked)}
+          />
+        )}
+        <Button
+          key={LAST_REPLY}
+          hotkey="0"
+          plain
+          label="Ask about the last reply"
+          onPress={() => goToPicker($)}
+        />
+      </Box>
     </Box>
   )
 }
@@ -221,27 +302,22 @@ function drawNotes(
 }
 
 export async function drawPane($: EngineInterface, elements: ElementTable, bodyColumns: number) {
-  const { open, shownId, context, pending, isShowingAll } = await readPane($)
+  const { open, shownId, context, pending } = await readPane($)
   const shown = open.find(({ id }) => id === shownId)
-  const recent = open.filter(({ id, turns }) => id !== shown?.id && turns.length > 0).toReversed()
+  const asked = askedThreads(open)
   const drawing = { elements, columns: Math.max(20, bodyColumns - 6) }
-  const { Box, Button } = elements
+  const { Box } = elements
+  if (shown?.id !== threadOnScreen?.id) draft = ''
+  threadOnScreen = shown
 
   return (
     <Box flexDirection="column">
-      {shown === undefined && recent.length > 0 && drawRecent($, drawing, recent, isShowingAll)}
-      {shown === undefined ? drawPicker($, drawing, context) : drawThread($, drawing, shown)}
-      {shown !== undefined &&
-        recent.length > 0 &&
-        drawThreadList($, drawing, 'Other side questions:', recent)}
+      {shown !== undefined && drawThread($, drawing, shown)}
+      {shown === undefined &&
+        context !== null &&
+        drawPicker($, drawing, context, asked.length > 0)}
+      {shown === undefined && context === null && drawHistory($, drawing, asked)}
       {pending.length > 0 && drawNotes($, drawing, pending)}
-      <Box marginTop={1}>
-        <Button
-          key="new-question"
-          label={shown === undefined ? 'Show the last reply' : 'New question'}
-          onPress={() => returnToPicker($)}
-        />
-      </Box>
     </Box>
   )
 }

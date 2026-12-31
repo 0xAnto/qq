@@ -11,10 +11,6 @@ import type {
 
 const threads = atom({ plugin: 'quick-question', key: 'threads' } as const, [])
 const picker = atom({ plugin: 'quick-question', key: 'picker' } as const, null)
-const isShowingAllRecent = atom(
-  { plugin: 'quick-question', key: 'isShowingAllRecent' } as const,
-  false,
-)
 const activeId = atom({ plugin: 'quick-question', key: 'activeId' } as const, null)
 const notes = atom({ plugin: 'quick-question', key: 'notes' } as const, [])
 const selection = atom({ plugin: 'quick-question', key: 'selection' } as const, null)
@@ -25,7 +21,6 @@ export async function readPane($: EngineInterface) {
     shownId: await read($, activeId),
     context: await read($, picker),
     pending: await read($, notes),
-    isShowingAll: await read($, isShowingAllRecent),
   }
 }
 
@@ -41,14 +36,9 @@ export async function findThread($: EngineInterface, threadId: string) {
   return (await read($, threads)).find(({ id }) => id === threadId)
 }
 
-export async function openPicker($: EngineInterface, context: QuickQuestionContext) {
+export async function openPicker($: EngineInterface, context: QuickQuestionContext | null) {
   await update($, picker, () => context)
-  await update($, isShowingAllRecent, () => false)
   await update($, activeId, () => null)
-}
-
-export async function showAllRecent($: EngineInterface) {
-  await update($, isShowingAllRecent, () => true)
 }
 
 export async function showThread($: EngineInterface, threadId: string) {

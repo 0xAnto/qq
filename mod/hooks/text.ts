@@ -11,4 +11,7 @@ export const shorten = (text: string, limit: number) => {
 }
 
 export const toPlainText = (markdown: string) =>
-  markdown.replace(/^\s*[#>]+\s*/gm, '').replace(/\*\*|`+/g, '')
+  markdown
+    .replace(/^\s*[-*+]\s+/, '')
+    .replace(/^\s*[#>]+\s*/gm, '')
+    .replace(/\*\*|`+/g, '')

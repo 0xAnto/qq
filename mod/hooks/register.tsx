@@ -1,9 +1,7 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { Register } from 'claude-code'
 
-import { askQuestion } from './answers'
-import { buildContext } from './context'
 import { isUserPrompt, toPromptContext } from './notes'
-import { drawPane, FIRST_PARAGRAPH, openPaneAt, PANE, questionField, showPicker } from './pane'
+import { drawPane, noticeFocus, openHistory, PANE, takeDigit } from './pane'
 import {
   drawSelectionBand,
   ignoreReflowedSelection,
@@ -16,31 +14,14 @@ import {
   holdSelection,
   readSelection,
   returnNotes,
-  startThread,
   takeNotes,
 } from './state'
-
-async function startFromCommand($: EngineInterface, question: string) {
-  const selection = (await $.ui.selection())?.text.trim() ?? ''
-  const context = buildContext(await $.session.messages(), selection)
-  const picked = selection || (question === '' ? '' : context.reply)
-  if (picked === '') {
-    await showPicker($)
-    return FIRST_PARAGRAPH
-  }
-
-  const threadId = await startThread($, picked, context)
-  await askQuestion($, threadId, question)
-
-  return questionField(threadId)
-}
 
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'qq',
-      description: 'Ask a side question that stays out of the main chat',
-      argumentHint: '[question]',
+      description: 'Open your side questions, which stay out of the main chat',
       immediate: true,
     })
     await failInterruptedTurns($)
@@ -50,8 +31,8 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  on('command.run', { command: 'qq' }, async ($, e) => {
-    await openPaneAt($, await startFromCommand($, e.args.trim()))
+  on('command.run', { command: 'qq' }, async ($) => {
+    await openHistory($)
 
     return {}
   })
@@ -59,6 +40,18 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
     drawPane($, $.ui.resolve(e), e.props.bodyColumns),
   )
+
+  on(
+    'ui.key',
+    { component: 'Pane', requestId: PANE, key: ['0', '1', '2', '3', '4', '9'] },
+    ($, e, next) => (takeDigit($, e.key) ? {} : next(e)),
+  )
+
+  on('ui.focus', { requestId: PANE }, ($, e, next) => {
+    noticeFocus(e.element)
+
+    return next(e)
+  })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     noticeWidth(e.props.bodyColumns)

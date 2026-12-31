@@ -67,10 +67,10 @@ const setUp = (on: On, session: Session = {}) => {
   return { clock, prompts }
 }
 
-const ask = ($: Engine, args = '') =>
+const openHistory = ($: Engine) =>
   $.command.run({
     command: 'qq',
-    args,
+    args: '',
     origin: { kind: 'composer' },
     presentation: { isFullscreen: true, columns: 120 },
   })
@@ -93,13 +93,23 @@ const openPane = async (
     },
     press: async (label: string | RegExp) => ui.press({ key: await keyOf('Button', label) }),
     type: async (text: string) => ui.input({ key: await keyOf('Input'), text }),
+    unmount: () => ui.unmount(),
   }
+}
+
+const ask = async ($: Engine, question: string) => {
+  await openHistory($)
+  const pane = await openPane($)
+  if (await pane.shows('Ask about the last reply')) await pane.press('Ask about the last reply')
+  await pane.press('Rivers erode rock.')
+  await pane.type(question)
+  await pane.unmount()
 }
 
 test('the picker lists paragraphs and keeps a code block whole', async ($, on) => {
   const { clock, prompts } = setUp(on)
 
-  expect(await ask($)).toEqual({})
+  expect(await openHistory($)).toEqual({})
   const pane = await openPane($)
   expect(await pane.shows('Rivers erode rock.')).toBe(true)
   expect(await pane.shows('Deltas form at the sea.')).toBe(true)
@@ -115,7 +125,6 @@ test('the picker lists paragraphs and keeps a code block whole', async ($, on) =
 test('the prompt holds the reply and four earlier messages, without reminders', async ($, on) => {
   const { clock, prompts } = setUp(on, {
     messages: [row('user', 'message zero'), ...CHAT],
-    selection: 'erode rock',
   })
 
   await ask($, 'What is that?')
@@ -132,43 +141,22 @@ test('the pane draws on every surface', async ($, on) => {
   const { clock } = setUp(on)
 
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
-    await ask($)
+    await openHistory($)
     const pane = await openPane($, surface)
+    if (surface !== 'terminal') await pane.press('Ask about the last reply')
     await pane.press('Deltas form at the sea.')
     await pane.press('Show an example')
     await clock.settle()
     expect(await pane.shows('Short answer.')).toBe(true)
-    await pane.press('Close')
+    await pane.press('History')
     expect(await pane.shows('Short answer.')).toBe(false)
   }
-})
-
-test('a selection skips the picker and uses the reply it came from', async ($, on) => {
-  const { clock, prompts } = setUp(on, { selection: 'carve wide\n  valleys' })
-
-  await ask($)
-  const pane = await openPane($)
-  await pane.type('Why wide?')
-  await clock.settle()
-
-  expect(prompts[0]).toContain('<reply>\nGlaciers carve *wide* valleys.\n</reply>')
-  expect(prompts[0]).not.toContain('Deltas')
-})
-
-test('/qq with a question asks about the last reply', async ($, on) => {
-  const { clock, prompts } = setUp(on)
-
-  expect(await ask($, 'What is a delta?')).toEqual({})
-  await clock.settle()
-
-  expect(prompts[0]).toContain(`<picked_text>\n${LAST_REPLY}\n</picked_text>`)
-  expect(prompts[0]).toContain('Question about the picked text: What is a delta?')
 })
 
 test('an empty chat says there is no reply yet', async ($, on) => {
   const { prompts } = setUp(on, { messages: [] })
 
-  await ask($, 'What?')
+  await openHistory($)
 
   expect(await (await openPane($)).shows('No reply to ask about yet.')).toBe(true)
   expect(prompts).toEqual([])
@@ -188,16 +176,20 @@ test('three open questions keep their own answers when replies come out of order
   for (const question of ['first', 'second', 'third']) await ask($, question)
   await clock.settle()
   const pane = await openPane($)
-  expect(await pane.shows('first (answering)')).toBe(true)
+  await pane.press('History')
+  expect(await pane.shows('first - Rivers erode rock. (answering)')).toBe(true)
   await clock.advance(1000)
   await clock.advance(1000)
   await clock.advance(1000)
 
+  await pane.press(/^third/)
   expect(await pane.shows('Answer to third.')).toBe(true)
-  await pane.press('first')
+  await pane.press('History')
+  await pane.press(/^first/)
   expect(await pane.shows('Answer to first.')).toBe(true)
   expect(await pane.shows('Answer to second.')).toBe(false)
-  await pane.press('second')
+  await pane.press('History')
+  await pane.press(/^second/)
   expect(await pane.shows('Answer to second.')).toBe(true)
 })
 
@@ -460,41 +452,38 @@ test('text selected in an unfinished reply brings up the box when the reply ends
   expect(await shows('Ask about')).toBe(false)
 })
 
-test('the picker lists the three latest questions first and reopens them without a model call', async ($, on) => {
-  const session: Session = { complete: (prompt) => answered(`Reply ${prompt.slice(-3)}`) }
-  const { clock, prompts } = setUp(on, session)
-  for (const question of ['Why one', 'Why two', 'Why six', 'Why ten']) {
+test('/qq lists the side questions and reopens them without a model call', async ($, on) => {
+  const { clock, prompts } = setUp(on, {
+    complete: (prompt) => answered(`Reply ${prompt.slice(-3)}`),
+  })
+  for (const question of ['Why one', 'Why two', 'Why six']) {
     await ask($, question)
     await clock.settle()
   }
-  session.messages = []
-  await ask($)
+  await openHistory($)
   const pane = await openPane($)
 
-  expect(await pane.order(['Recent questions:', 'Why ten', 'Why six', 'Why two'])).toBe(true)
-  expect(await pane.shows('No reply to ask about yet.')).toBe(true)
-  expect(await pane.shows('Why one')).toBe(false)
-  await pane.press('Show all')
-  expect(await pane.shows('Why one')).toBe(true)
-  await pane.press('Why one')
-
+  expect(await pane.order(['Your side questions:', 'Why six', 'Why two', 'Why one'])).toBe(true)
+  await pane.press(/^Why one/)
   expect(await pane.shows('Reply one')).toBe(true)
-  expect(prompts).toHaveLength(4)
+  expect(prompts).toHaveLength(3)
+  await pane.press('Delete')
+  expect(await pane.shows('Why one')).toBe(false)
+  expect(await pane.shows('Why two')).toBe(true)
 })
 
-test('Close keeps a question in the list and Delete removes it', async ($, on) => {
+test('the highlighted question can be deleted from the history', async ($, on) => {
   const { clock } = setUp(on)
-  await ask($, 'What is a delta?')
+  for (const question of ['Why one', 'Why two']) await ask($, question)
+  await openHistory($)
   await clock.settle()
   const pane = await openPane($)
 
-  await pane.press('Close')
-  expect(await pane.order(['Recent questions:', 'What is a delta?', 'Pick the part'])).toBe(true)
-  await pane.press('What is a delta?')
-  expect(await pane.shows('Short answer.')).toBe(true)
-  await pane.press('Delete')
-  expect(await pane.shows('What is a delta?')).toBe(false)
-  expect(await pane.shows('Recent questions:')).toBe(false)
+  await pane.press('Delete the highlighted question')
+  expect(await pane.shows('Why two')).toBe(false)
+  expect(await pane.shows('Why one')).toBe(true)
+  await pane.press('Delete the highlighted question')
+  expect(await pane.shows('Pick the part you want to ask about:')).toBe(true)
 })
 
 test('the box waits until the selection stays the same', async ($, on) => {
