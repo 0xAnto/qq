@@ -6,7 +6,7 @@ This repo has a mod for Claude Code (`mod/`). A browser extension for Claude, Ch
 
 ## Install the mod
 
-You need Claude Code 2.1.299 or later. To find your version, run `claude --version`.
+You need Claude Code 2.1.358 or later. To find your version, run `claude --version`.
 
 From your shell:
 

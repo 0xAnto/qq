@@ -31,7 +31,7 @@ Keep both simple. Don't add features that aren't in this file.
 ## Claude Code mod
 
 - Plugin name: quick-question. Command: /qq.
-- Needs Claude Code 2.1.287 or later. Read the docs first: https://code.claude.com/docs/en/plugins/mods/overview
+- Needs Claude Code 2.1.358 or later. Read the docs first: https://code.claude.com/docs/en/plugins/mods/overview
 - /qq opens a pane beside the chat, even while Claude is working. It lists the paragraphs of the last reply to pick from. If the docs show a way to read highlighted text, use that instead.
 - /qq followed by a question skips the picker and asks about the last reply.
 - Answer with $.model.complete on Haiku, using messages from $.session.messages().
