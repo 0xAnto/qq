@@ -1,0 +1,12 @@
+{
+  "name": "qq",
+  "description": "Quick Question: side questions that stay out of the main chat",
+  "owner": { "name": "0xAnto" },
+  "plugins": [
+    {
+      "name": "quick-question",
+      "source": "./mod",
+      "description": "Ask side questions about a reply in a pane, without adding them to the chat"
+    }
+  ]
+}
