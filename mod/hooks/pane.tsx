@@ -23,6 +23,9 @@ import { shorten, toPlainText } from './text'
 
 export const PANE = 'quick-question'
 
+export const FIRST_PARAGRAPH = 'pick-0'
+export const questionField = (threadId: string) => `ask-${threadId}`
+
 const PRESETS = ['Say it simply', 'Show an example', 'Why does it matter?']
 
 type Drawing = { elements: ElementTable; columns: number }
@@ -31,9 +34,18 @@ export async function showPicker($: EngineInterface) {
   await openPicker($, buildContext(await $.session.messages()))
 }
 
+export function focusOn($: EngineInterface, key: string) {
+  $.clock.after(0, () => $.ui.focus({ requestId: PANE, key }))
+}
+
+async function returnToPicker($: EngineInterface) {
+  await showPicker($)
+  focusOn($, FIRST_PARAGRAPH)
+}
+
 async function closeThread($: EngineInterface, threadId: string) {
   await removeThread($, threadId)
-  await showPicker($)
+  await returnToPicker($)
 }
 
 async function queueNote($: EngineInterface, thread: QuickQuestionThread) {
@@ -54,9 +66,10 @@ function drawPicker(
       {splitParagraphs(context.reply).map((paragraph, index) => (
         <Button
           key={`pick-${index}`}
+          autoFocus={index === 0 || undefined}
           label={shorten(toPlainText(paragraph), columns)}
           onPress={async () => {
-            await startThread($, paragraph, context)
+            focusOn($, questionField(await startThread($, paragraph, context)))
           }}
         />
       ))}
@@ -94,11 +107,14 @@ function drawThread($: EngineInterface, drawing: Drawing, thread: QuickQuestionT
             <Button
               key={`preset-${index}-${id}`}
               label={preset}
-              onPress={() => askQuestion($, id, preset)}
+              onPress={async () => {
+                await askQuestion($, id, preset)
+                focusOn($, questionField(id))
+              }}
             />
           ))}
         <Input
-          key={`ask-${id}`}
+          key={questionField(id)}
           label="Ask"
           placeholder={turns.length === 0 ? 'Type your own question' : 'Ask a follow-up'}
           value=""
@@ -145,7 +161,10 @@ function drawThreadList(
           <Button
             key={`open-${id}`}
             label={`${shorten(title, columns - suffix.length)}${suffix}`}
-            onPress={() => showThread($, id)}
+            onPress={async () => {
+              await showThread($, id)
+              focusOn($, questionField(id))
+            }}
           />
         )
       })}
@@ -187,7 +206,7 @@ export async function drawPane($: EngineInterface, elements: ElementTable, bodyC
         <Button
           key="new-question"
           label={shown === undefined ? 'Show the last reply' : 'New question'}
-          onPress={() => showPicker($)}
+          onPress={() => returnToPicker($)}
         />
       </Box>
     </Box>

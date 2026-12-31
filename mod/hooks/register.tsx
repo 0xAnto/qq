@@ -3,19 +3,22 @@ import type { EngineInterface, Register } from 'claude-code'
 import { askQuestion } from './answers'
 import { buildContext } from './context'
 import { isUserPrompt, toPromptContext } from './notes'
-import { drawPane, PANE, showPicker } from './pane'
+import { drawPane, FIRST_PARAGRAPH, focusOn, PANE, questionField, showPicker } from './pane'
 import { failInterruptedTurns, readNotes, removeNotes, startThread } from './state'
 
 async function startFromCommand($: EngineInterface, question: string) {
   const selection = (await $.ui.selection())?.text.trim() ?? ''
-  if (selection === '' && question === '') return showPicker($)
-
   const context = buildContext(await $.session.messages(), selection)
-  const picked = selection || context.reply
-  if (picked === '') return showPicker($)
+  const picked = selection || (question === '' ? '' : context.reply)
+  if (picked === '') {
+    await showPicker($)
+    return FIRST_PARAGRAPH
+  }
 
   const threadId = await startThread($, picked, context)
   await askQuestion($, threadId, question)
+
+  return questionField(threadId)
 }
 
 export const register: Register = (on) => {
@@ -32,8 +35,9 @@ export const register: Register = (on) => {
   })
 
   on('command.run', { command: 'qq' }, async ($, e) => {
-    await startFromCommand($, e.args.trim())
+    const firstControl = await startFromCommand($, e.args.trim())
     await $.ui.open({ id: PANE, title: 'Quick question', focus: true })
+    focusOn($, firstControl)
 
     return {}
   })
