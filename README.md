@@ -46,6 +46,16 @@ claude plugin marketplace remove qq
 
 ## Use
 
+### Highlight and ask
+
+1. Turn on fullscreen mode: `/tui fullscreen`.
+2. Highlight text in a reply with the mouse. A box opens above the prompt.
+3. Click the question field, type your question and press Enter. Or click "Say it simply", "Show an example" or "Why does it matter?".
+
+The answer shows in the pane. The box does not take the keyboard, so you can also continue to type in the main chat. "Dismiss" closes the box. Text from more than one reply does not open the box.
+
+### Use the pane
+
 1. Type `/qq` to open the pane.
    - If you highlighted text with the mouse, the pane uses that text. This needs fullscreen mode (`/tui fullscreen`).
    - If not, the pane lists the paragraphs of the last complete reply. Pick one.
@@ -53,6 +63,8 @@ claude plugin marketplace remove qq
 
 To ask about the last reply directly, type `/qq <question>`.
 
+- The pane lists your last three side questions first. Select one to read its answers again. "Show all" shows the older ones.
+- "Close" keeps a question in the list. "Delete" removes it.
 - You can ask follow-up questions.
 - You can ask several questions at once, also while Claude works.
 - "Go deeper" gets a fuller answer with the whole chat as context.
