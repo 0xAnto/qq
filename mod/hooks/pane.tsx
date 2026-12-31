@@ -117,7 +117,7 @@ function focusOn($: EngineInterface, key: string) {
 }
 
 export async function openPaneAt($: EngineInterface, key: string) {
-  await $.ui.open({ id: PANE, title: 'Quick question', focus: true })
+  await $.ui.open({ id: PANE, title: 'Quick question', focus: true, closeOnEscape: true })
   focusOn($, key)
 }
 

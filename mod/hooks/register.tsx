@@ -48,6 +48,14 @@ export const register: Register = (on) => {
     ($, e, next) => (!e.ctrl && !e.meta && takeKey($, e.key) ? {} : next(e)),
   )
 
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, ($) => {
+    ignoreReflowedSelection()
+    forgetDrafts()
+    $.clock.after(0, () => $.ui.close({ id: PANE }))
+
+    return {}
+  })
+
   on('ui.focus', { requestId: PANE }, ($, e, next) => {
     noticeFocus(e.element)
 
