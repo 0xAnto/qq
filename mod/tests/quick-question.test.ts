@@ -236,6 +236,7 @@ test('go deeper sends the same question to the fork and explains an empty chat',
   await clock.settle()
 
   expect(await pane.shows('A longer answer.')).toBe(true)
+  expect(forks[1]).toContain('<answer>\nShort answer.\n</answer>')
   expect(forks[1]).toContain('Question about the picked text: What is a delta?')
 })
 

@@ -10,10 +10,11 @@ function requestAnswer(
   thread: QuickQuestionThread,
   { id, question, isDeeper }: QuickQuestionTurn,
 ) {
-  if (isDeeper) return $.model.fork({ prompt: deeperPrompt(thread.picked, question) })
-
   const position = thread.turns.findIndex((turn) => turn.id === id)
   const previousTurns = thread.turns.slice(0, position).filter((turn) => turn.status === 'answered')
+
+  if (isDeeper)
+    return $.model.fork({ prompt: deeperPrompt(thread.picked, previousTurns, question) })
 
   return $.model.complete({
     model: 'haiku',
